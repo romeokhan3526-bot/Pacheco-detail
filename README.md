@@ -23,3 +23,4 @@ Media library screen, design settings beyond accent colour, section drag-and-dro
 ## Testing
 Checked: JavaScript syntax; public page renders from built-in content without Supabase.
 NOT tested: anything against a real Supabase project (login, reset, RLS, uploads, publishing, online bookings, admin screens). Test these before handover, including that a logged-out visitor cannot read bookings or the draft.
+
