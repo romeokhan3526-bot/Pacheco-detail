@@ -1,4 +1,4 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Pacheco Details Admin</title>
+gypsy<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Pacheco Details Admin</title>
 <style>*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui;background:#f3f5f7;color:#14181c}
 nav{display:flex;flex-wrap:wrap;gap:6px;background:#0b0f12;padding:10px}main{max-width:900px;margin:auto;padding:16px}
 button{font:inherit;padding:9px 14px;border:1px solid #bcc4cc;border-radius:8px;background:#fff;cursor:pointer}
@@ -110,5 +110,54 @@ start();
       },700);
     },900);
   });
+})();
+</script>
+<script>
+(function(){
+  function norm(s){return (s||'').replace(/\s+/g,' ').trim().toLowerCase()}
+  function findField(text){
+    var t=norm(text);
+    if(!t) return null;
+    var fields=[].slice.call(document.querySelectorAll('input,textarea'));
+    var exact=fields.filter(function(f){return norm(f.value)===t})[0];
+    if(exact) return exact;
+    return fields.filter(function(f){
+      var v=norm(f.value);
+      return v.length>2 && (t.indexOf(v)>-1 || v.indexOf(t)>-1);
+    })[0]||null;
+  }
+  var lastField=null;
+  function hook(frame){
+    try{
+      var doc=frame.contentDocument;
+      if(!doc || doc._touchHooked) return;
+      doc._touchHooked=true;
+      var lastEl=null;
+      doc.addEventListener('click',function(e){
+        e.preventDefault();
+        e.stopPropagation();
+        var el=e.target;
+        if(lastEl) lastEl.style.outline='';
+        lastEl=el;
+        el.style.outline='3px solid #c9a227';
+        el.style.outlineOffset='2px';
+        var text=el.tagName==='IMG' ? el.src : el.innerText;
+        var field=findField(text);
+        if(!field && el.parentElement) field=findField(el.parentElement.innerText);
+        if(field){
+          if(lastField) lastField.style.outline='';
+          lastField=field;
+          field.style.outline='3px solid #c9a227';
+          field.scrollIntoView({behavior:'smooth',block:'center'});
+          setTimeout(function(){field.focus()},400);
+        }else{
+          alert('Is hisay ka khana admin mein nahi mila');
+        }
+      },true);
+    }catch(err){}
+  }
+  setInterval(function(){
+    [].slice.call(document.querySelectorAll('iframe')).forEach(hook);
+  },1000);
 })();
 </script>
