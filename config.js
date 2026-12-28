@@ -1,2 +1,1 @@
-// Supabase > Project Settings > API. Use the anon/publishable key ONLY, never service_role.
-window.SB={url:'',key:''};
+window.SB={url:'https://iwotmnjitcndkqvpvqjy.supabase.co',key:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml3b3RtbmppdGNuZGtxdnB2cWp5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0ODY3NTAsImV4cCI6MjExNDA2Mjc1MH0.6y31FMP_aDsbOIEryq2arfK9CUe8BoxLzPSytOmTF3A'};
