@@ -1,0 +1,70 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Pacheco Details Admin</title>
+<style>*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui;background:#f3f5f7;color:#14181c}
+nav{display:flex;flex-wrap:wrap;gap:6px;background:#0b0f12;padding:10px}main{max-width:900px;margin:auto;padding:16px}
+button{font:inherit;padding:9px 14px;border:1px solid #bcc4cc;border-radius:8px;background:#fff;cursor:pointer}
+input,textarea,select{font:inherit;width:100%;padding:9px;border:1px solid #bcc4cc;border-radius:8px}input[type=checkbox]{width:auto}
+label{display:block;margin:8px 0;text-transform:capitalize}details,fieldset,.card{background:#fff;border:1px solid #dde2e7;border-radius:10px;padding:12px;margin:10px 0;min-width:0}
+#msg{position:sticky;bottom:0;background:#12d8f5;padding:8px 16px}#msg:empty{display:none}</style>
+<nav></nav><main></main><div id="msg" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script><script src="../config.js"></script><script src="../content.js"></script>
+<script>
+const main=document.querySelector('main'),nav=document.querySelector('nav');
+const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
+const say=t=>document.querySelector('#msg').textContent=t;
+const ok=({data,error})=>{if(error){say(error.message);throw error}return data};
+const btn=(t,f)=>el('button',{type:'button',textContent:t,onclick:f});
+if(!SB.url){main.textContent='Add your Supabase URL and anon key to config.js first.';throw 0}
+const db=supabase.createClient(SB.url,SB.key);let draft,recovering=location.hash.includes('type=recovery');
+
+async function upload(file){
+ const img=await createImageBitmap(file),k=Math.min(1,1600/Math.max(img.width,img.height)),c=el('canvas',{width:img.width*k,height:img.height*k});
+ c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+ const blob=await new Promise(r=>c.toBlob(r,'image/webp',.85)),name=crypto.randomUUID()+'.webp';
+ ok(await db.storage.from('media').upload(name,blob,{contentType:blob.type}));return db.storage.from('media').getPublicUrl(name).data.publicUrl}
+
+function field(o,k){const v=o[k];
+ if(Array.isArray(v)&&typeof v[0]!='string'){const box=el('div');const draw=()=>{box.replaceChildren(...v.map((item,i)=>{
+   const move=d=>{const j=i+d;if(j>=0&&j<v.length){[v[i],v[j]]=[v[j],v[i]];draw()}};
+   return el('fieldset',{},el('legend',{textContent:item.title||i+1}),...Object.keys(item).map(x=>field(item,x)),btn('Move up',()=>move(-1)),btn('Move down',()=>move(1)),btn('Delete',()=>{if(confirm('Delete this item?')){v.splice(i,1);draw()}}))}),
+   btn('Add item',()=>{v.push(Object.fromEntries(Object.entries(DEFAULTS[k][0]).map(([a,b])=>[a,Array.isArray(b)?['']:typeof b=='boolean'?true:typeof b=='number'?0:a=='type'?'vehicle':''])));draw()}))};draw();return box}
+ if(v&&typeof v=='object'&&!Array.isArray(v))return el('div',{},...Object.keys(v).map(x=>field(v,x)));
+ const name=k.replace(/_/g,' '),list=Array.isArray(v),i=el(list?'textarea':'input');
+ if(typeof v=='boolean'){i.type='checkbox';i.checked=v;i.onchange=()=>o[k]=i.checked}
+ else{if(typeof v=='number')i.type='number';i.value=list?v.join('\n'):v;i.oninput=()=>o[k]=list?i.value.split('\n').filter(Boolean):typeof v=='number'?+i.value:i.value}
+ const l=el('label',{},name+(list?' (one per line)':''),i);
+ if(['image','before','after'].includes(k)){const f=el('input',{type:'file',accept:'image/jpeg,image/png,image/webp',onchange:async()=>{if(!f.files[0])return;say('Uploading…');o[k]=i.value=await upload(f.files[0]);say('Uploaded. Save the draft to keep it.')}});l.append(f)}
+ return l}
+
+const save=async()=>{ok(await db.from('content').upsert({id:'draft',data:draft}));say('Draft saved.')};
+const pages={
+ async Dashboard(){const rows=ok(await db.from('bookings').select('status,name,service,date').order('created_at',{ascending:false}));
+  main.append(el('div',{className:'card'},`Total requests: ${rows.length}`),...['Pending','Confirmed','Completed','Cancelled'].map(s=>el('div',{className:'card'},`${s}: ${rows.filter(r=>r.status==s).length}`)),
+  el('h3',{textContent:'Recent'}),...rows.slice(0,5).map(r=>el('p',{textContent:`${r.name}, ${r.service}, ${r.date} (${r.status})`})))},
+ Website(){main.append(...Object.keys(draft).map(k=>el('details',{},el('summary',{textContent:k}),field(draft,k))),btn('Save draft',save),btn('Preview',async()=>{await save();open('../index.html?preview=1')}))},
+ async Publish(){main.append(btn('Publish saved draft',async()=>{if(!confirm('Publish the draft to the live website?'))return;await save();ok(await db.rpc('publish'));say('Published.');show('Publish')}),el('h3',{textContent:'Version history'}));
+  for(const r of ok(await db.from('versions').select().order('id',{ascending:false}).limit(20)))main.append(el('div',{className:'card'},new Date(r.created_at).toLocaleString()+' ',btn('Restore to draft',async()=>{if(confirm('Replace the draft with this version?')){draft=r.data;await save()}})))},
+ async Bookings(){const rows=ok(await db.from('bookings').select().order('created_at',{ascending:false}));
+  const q=el('input',{placeholder:'Search name or service'}),d=el('input',{type:'date'}),s=el('select',{},...['All','Pending','Confirmed','Completed','Cancelled'].map(x=>el('option',{textContent:x}))),list=el('div');let shown=rows;
+  const draw=()=>{shown=rows.filter(r=>(r.name+' '+r.service).toLowerCase().includes(q.value.toLowerCase())&&(!d.value||r.date==d.value)&&(s.value=='All'||r.status==s.value));
+   list.replaceChildren(...shown.map(r=>{const st=el('select',{},...['Pending','Confirmed','Completed','Cancelled'].map(x=>el('option',{textContent:x,selected:x==r.status}))),n=el('textarea',{value:r.admin_notes||'',placeholder:'Internal notes'});
+    return el('div',{className:'card'},el('b',{textContent:`${r.name} (${r.phone})`}),el('pre',{textContent:r.details,style:'white-space:pre-wrap'}),st,n,
+    btn('Save',async()=>{ok(await db.from('bookings').update({status:st.value,admin_notes:n.value}).eq('id',r.id));r.status=st.value;r.admin_notes=n.value;say('Booking saved.')}),
+    btn('Delete',async()=>{if(!confirm('Delete this booking permanently?'))return;ok(await db.from('bookings').delete().eq('id',r.id));rows.splice(rows.indexOf(r),1);draw()}))}))};
+  q.oninput=d.onchange=s.onchange=draw;
+  main.append(q,d,s,btn('Export CSV',()=>{const cols=['created_at','status','name','phone','service','date','time','address','details','admin_notes'];
+   const cell=v=>`"${String(v??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')}"`;
+   el('a',{href:URL.createObjectURL(new Blob([[cols,...shown.map(r=>cols.map(c=>r[c]))].map(x=>x.map(cell).join(',')).join('\r\n')])),download:'bookings.csv'}).click()}),list);draw()},
+ Account(){const p=el('input',{type:'password',minLength:10,placeholder:'New password (10+ characters)'});
+  main.append(p,btn('Change password',async()=>{ok(await db.auth.updateUser({password:p.value}));recovering=false;say('Password changed.')}),btn('Log out',async()=>{await db.auth.signOut();location.reload()}))}};
+async function show(n){main.replaceChildren(el('h2',{textContent:n}));say('');await pages[n]()}
+
+function login(){nav.replaceChildren();const e=el('input',{type:'email',placeholder:'Email'}),p=el('input',{type:'password',placeholder:'Password'});
+ main.replaceChildren(el('h2',{textContent:'Admin login'}),e,p,btn('Log in',async()=>{ok(await db.auth.signInWithPassword({email:e.value,password:p.value}));start()}),
+ btn('Reset password',async()=>{ok(await db.auth.resetPasswordForEmail(e.value,{redirectTo:location.href.split('#')[0]}));say('If that account exists, a reset email is on its way.')}))}
+async function start(){
+ const{data:{session}}=await db.auth.getSession();if(!session)return login();
+ if(!ok(await db.rpc('is_admin'))){await db.auth.signOut();login();return say('This account is not an administrator.')}
+ const row=ok(await db.from('content').select('data').eq('id','draft').maybeSingle());draft=row?row.data:structuredClone(DEFAULTS);
+ nav.replaceChildren(...Object.keys(pages).map(n=>btn(n,()=>show(n))));show(recovering?'Account':'Dashboard')}
+start();
+</script>
