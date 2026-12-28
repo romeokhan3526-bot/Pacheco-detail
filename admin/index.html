@@ -68,3 +68,47 @@ async function start(){
  nav.replaceChildren(...Object.keys(pages).map(n=>btn(n,()=>show(n))));show(recovering?'Account':'Dashboard')}
 start();
 </script>
+<script>
+(function(){
+  var btns=[].slice.call(document.querySelectorAll('button,a'));
+  var prevBtn=btns.filter(function(b){return /preview/i.test(b.textContent)})[0];
+  var saveBtn=btns.filter(function(b){return /save draft/i.test(b.textContent)})[0];
+  var url='/?preview=1';
+  if(prevBtn){
+    if(prevBtn.href) url=prevBtn.href;
+    else if(prevBtn.getAttribute('onclick')){
+      var m=prevBtn.getAttribute('onclick').match(/['"]([^'"]+)['"]/);
+      if(m) url=m[1];
+    }
+  }
+  var bar=document.createElement('div');
+  bar.style.cssText='position:fixed;left:0;right:0;bottom:0;height:45%;background:#111;z-index:9999;border-top:2px solid #c9a227;display:flex;flex-direction:column';
+  bar.innerHTML='<div style="color:#fff;padding:6px 10px;font:14px sans-serif;display:flex;justify-content:space-between"><span>Live Preview</span><button id="lpToggle" style="background:#c9a227;border:0;padding:4px 12px;border-radius:6px">Band karo</button></div>';
+  var frame=document.createElement('iframe');
+  frame.style.cssText='flex:1;width:100%;border:0;background:#fff';
+  frame.src=url;
+  bar.appendChild(frame);
+  document.body.appendChild(bar);
+  document.body.style.paddingBottom='46vh';
+  var open=true;
+  document.getElementById('lpToggle').onclick=function(){
+    open=!open;
+    frame.style.display=open?'block':'none';
+    bar.style.height=open?'45%':'auto';
+    this.textContent=open?'Band karo':'Preview kholo';
+  };
+  var timer;
+  document.addEventListener('input',function(){
+    clearTimeout(timer);
+    timer=setTimeout(function(){
+      var y=0;
+      try{y=frame.contentWindow.scrollY}catch(e){}
+      if(saveBtn) saveBtn.click();
+      setTimeout(function(){
+        frame.src=url+(url.indexOf('?')>-1?'&':'?')+'t='+Date.now();
+        frame.onload=function(){try{frame.contentWindow.scrollTo(0,y)}catch(e){}};
+      },700);
+    },900);
+  });
+})();
+</script>
